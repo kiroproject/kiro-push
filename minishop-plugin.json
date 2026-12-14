@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "artifact": "dist/kiro-push-0.1.3.zip",
-  "sha256": "fb37d6933810fab7f5671815239b1c7b4cf55cd8a78296454078ec86c80f2a92",
-  "version": "0.1.3"
+  "artifact": "dist/kiro-push-0.1.4.zip",
+  "sha256": "b45f49c6cdf35cf7afa0d355a0d62afdabec39664fa3e559dcc09e43c00f2ef5",
+  "version": "0.1.4"
 }
