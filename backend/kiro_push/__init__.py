@@ -37,7 +37,7 @@ from .users import SEGMENT_LABELS, SEGMENTS, resolve_user
 
 logger = logging.getLogger(__name__)
 
-VERSION = "0.1.3"
+VERSION = "0.1.5"
 USER = f"/api/plugins/{PLUGIN_ID}"
 ADMIN = f"/api/admin/{PLUGIN_ID}"
 RUNTIME: dict[str, Any] = {}

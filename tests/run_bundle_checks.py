@@ -6,7 +6,8 @@ Run:  python tests/run_bundle_checks.py     (needs node on PATH)
 
 from __future__ import annotations
 
-import importlib.util
+import hashlib
+import zipfile
 import json
 import re
 import shutil
@@ -18,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harness as h  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGINS = ROOT.parent
 
 
 def node(*args: str) -> subprocess.CompletedProcess:
@@ -96,12 +96,14 @@ def main() -> None:
 
     check_admin_bundle()
 
-    spec = importlib.util.spec_from_file_location("kiro_build", PLUGINS / "build.py")
-    build = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build)
-    entry = build.PLUGINS["kiro-push"]
-    h.ok(entry["version"] == "0.1.3" and entry["entry_point"] == "kiro_push:plugin", "build.py: version / entry point")
-    h.ok(entry["requires"] == {"user_ui": 1, "ui_composition": 1, "durable_jobs": 1, "rewards": 1}, "build.py: required capabilities include user_ui")
+    release = json.loads((ROOT / "minishop-plugin.json").read_text(encoding="utf-8"))
+    archive = ROOT / release["artifact"]
+    h.ok(hashlib.sha256(archive.read_bytes()).hexdigest() == release["sha256"], "release checksum")
+    with zipfile.ZipFile(archive) as package:
+        entry = json.loads(package.read("plugin.json"))
+        h.ok(package.read("frontend/customer/index.js") == (ROOT / "frontend/customer/index.js").read_bytes(), "customer source matches release")
+    h.ok(entry["version"] == release["version"] == "0.1.5" and entry["backend"]["entry_point"] == "kiro_push:plugin", "release version / entry point")
+    h.ok(entry["core_compatibility"]["requires"] == {"user_ui": 1, "ui_composition": 1, "durable_jobs": 1, "rewards": 1}, "manifest: required capabilities include user_ui")
     frontend = entry["frontend"]
     h.ok(frontend["sections"][0]["id"] == "kiro-push" and "user" in frontend and frontend["user"]["entry"] == "customer/index.js", "manifest: admin section + user entry")
     slot = frontend["user"]["slots"][0]
@@ -114,12 +116,12 @@ def main() -> None:
         h.ok(wanted <= set(keys), f"locales/{lang}.json has the nav keys")
     init = (ROOT / "backend/kiro_push/__init__.py").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8") if (ROOT / "CHANGELOG.md").exists() else ""
-    h.ok(re.search(r'^VERSION = "0\.1\.3"$', init, re.M) is not None, "plugin class version 0.1.3")
+    h.ok(re.search(r'^VERSION = "0\.1\.5"$', init, re.M) is not None, "plugin class version 0.1.5")
     h.ok(all(head in changelog for head in ("## 0.1.3 — 2026-11-12", "## 0.1.2 — 2026-11-12", "## 0.1.1 — 2026-11-12", "## 0.1.0 — 2026-11-10")), "CHANGELOG.md has the '## 0.1.3', '## 0.1.2', '## 0.1.1' and '## 0.1.0' headings")
     h.ok(changelog.index("## 0.1.3") < changelog.index("## 0.1.2") < changelog.index("## 0.1.1") < changelog.index("## 0.1.0"), "CHANGELOG.md: newest version on top")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     api_doc = (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
-    h.ok("0.1.3" in readme and "docs/api.md" in readme, "README has the version and links the API document")
+    h.ok("0.1.5" in readme and "docs/api.md" in readme, "README has the version and links the API document")
     h.ok("## HTTP API" in api_doc and "/api/plugins/kiro-push/birthdate" in api_doc, "docs/api.md has the API contract")
     h.finish()
 

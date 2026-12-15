@@ -47,7 +47,7 @@ ADMIN = {"X-Admin": "1", "X-Admin-Tg": "999001"}
 def plugin_wiring_tests() -> None:
     print("plugin wiring")
     p = pkg.plugin
-    h.ok(p.name == "kiro-push" and p.version == "0.1.3", "name / version")
+    h.ok(p.name == "kiro-push" and p.version == "0.1.5", "name / version")
     h.ok([m.id for m in p.migrations()] == ["kiro-push.0001_initial"], "migration chain kiro-push.0001_*")
     ext = p.extensions(SimpleNamespace())
     job = ext.jobs[0]
@@ -166,7 +166,7 @@ async def main_async() -> None:
     await call("PUT", f"{PREFIX_A}/config", headers=ADMIN, body={"timezone": "Europe/Moscow"})
     d = await call("GET", f"{PREFIX_A}/overview", headers=ADMIN)
     caps = d["capabilities"]
-    h.ok(d["wheel_installed"] is False and d["bot_available"] and d["version"] == "0.1.3", "overview: flags")
+    h.ok(d["wheel_installed"] is False and d["bot_available"] and d["version"] == "0.1.5", "overview: flags")
     h.ok({k["id"] for k in caps["event_kinds"]} == {"birthday", "registration_anniversary", "fixed_date", "one_time", "manual"}, "capabilities: event kinds")
     h.ok([g["available"] for g in caps["gift_kinds"] if g["id"] == "wheel_spins"] == [False], "capabilities: wheel_spins unavailable without the wheel")
     h.ok(len(caps["placeholders"]) == 11 and caps["limits"]["text"] == 4096 and caps["limits"]["caption"] == 1024 and caps["emoji_library"]["library"].endswith("/library"), "capabilities: placeholders, limits, emoji endpoints")
@@ -425,7 +425,7 @@ async def main_async() -> None:
     h.ok(d["rows"] and d["max_rows"] == 5000 and "counts" in d, "journal list")
     d = await call("GET", f"{PREFIX_A}/logs?level=warn", headers=ADMIN)
     report = await call("GET", f"{PREFIX_A}/logs/download", headers=ADMIN)
-    h.ok("KIRO Push journal" in report and "kiro-push 0.1.3" in report and "masked" in report, "journal download (header + masked)")
+    h.ok("KIRO Push journal" in report and "kiro-push 0.1.5" in report and "masked" in report, "journal download (header + masked)")
     d = await call("POST", f"{PREFIX_A}/logs/clear", headers=ADMIN, body={})
     h.ok(d["removed"] > 0, "journal cleared")
 

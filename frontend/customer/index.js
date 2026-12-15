@@ -1,5 +1,5 @@
 // KIRO push: customer side (frontend host API v1).
-// A compact "Birthday" card in the Mini App settings: the date can be entered ONCE, then it is locked and only
+// A collapsible "Birthday" row in the Mini App settings: the date can be entered ONCE, then it is locked and only
 // support can change it. The card is hidden when the plugin or the self-entry is switched off.
 const MONTHS = {
   ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
@@ -69,8 +69,9 @@ const STYLE = `
 .kp-card h3{margin:0;font-size:1.05rem;line-height:1.3}
 .kp-card p{margin:0;color:var(--muted,inherit);font-size:.92rem;line-height:1.4}
 .kp-card .kp-warn{padding:10px 12px;border-radius:10px;background:rgba(245,190,70,.14);border:1px solid rgba(245,190,70,.45);color:var(--text,inherit)}
-.kp-card .kp-row{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1.2fr);gap:8px}
-.kp-card label.kp-field{display:grid;gap:4px;font-size:.8rem;color:var(--muted,inherit)}
+.kp-card .kp-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px}
+.kp-card label.kp-field:last-child{grid-column:1/-1}
+.kp-card label.kp-field{display:grid;min-width:0;gap:4px;font-size:.8rem;color:var(--muted,inherit)}
 .kp-card select{box-sizing:border-box;width:100%;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--border,rgba(128,128,128,.4));
   background:var(--bg,transparent);color:var(--text,inherit);font:inherit;font-size:1rem}
 .kp-card .kp-consent{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;line-height:1.35;cursor:pointer}
@@ -83,7 +84,9 @@ const STYLE = `
 .kp-card .kp-actions{display:flex;gap:8px;flex-wrap:wrap}
 .kp-card .kp-error{color:#e5484d;font-size:.9rem}
 .kp-card .kp-date{font-size:1.15rem;font-weight:600}
-@media (max-width:360px){.kp-card .kp-row{grid-template-columns:1fr 1fr}}
+.settings-group > .kp-details .kp-card{background:transparent;border:0;border-top:1px solid var(--border);border-radius:0}
+.kp-card .kp-error:empty{display:none}
+.kp-card select{min-width:0}
 `;
 
 const esc = (value) =>
@@ -105,9 +108,32 @@ export function humanDate(lang, day, month, year) {
   return year ? `${base}, ${year}` : base;
 }
 
-function collapse(target) {
-  const box = target.closest && target.closest(".extension-content");
-  if (box) box.style.display = "none";
+function toggle(st, open) {
+  st.root.hidden = !open;
+  st.button.setAttribute("aria-expanded", String(open));
+  st.button.lastElementChild.style.transform = open ? "rotate(90deg)" : "";
+}
+
+function label(st) {
+  const { lang, t } = st.l10n;
+  st.button.querySelector("strong").textContent = t.title;
+  st.button.querySelector("small").textContent = st.date
+    ? humanDate(lang, st.date.day, st.date.month, st.date.year)
+    : t.intro;
+}
+
+function attach(st) {
+  if (st.button.isConnected) return;
+  const anchor = st.target.closest("main")?.querySelector(".settings-group > .settings-row-security");
+  if (anchor) anchor.after(st.button, st.root);
+  else {
+    st.group = document.createElement("div");
+    st.group.className = "settings-list settings-group";
+    st.group.append(st.button, st.root);
+    st.target.append(st.group);
+  }
+  label(st);
+  toggle(st, false);
 }
 
 function optionList(from, to, selected, placeholder) {
@@ -117,6 +143,8 @@ function optionList(from, to, selected, placeholder) {
 }
 
 function renderSet(st, data) {
+  st.date = data;
+  label(st);
   const { lang, t } = st.l10n;
   const canSupport = typeof st.host.navigateSection === "function";
   st.root.innerHTML = `<style>${STYLE}</style>
@@ -204,6 +232,8 @@ function renderConfirm(st, data, v) {
       if (st.disposed) return;
       if (typeof st.host.notify === "function") st.host.notify(t.saved);
       renderSet(st, out);
+      toggle(st, false);
+      st.button.focus();
     } catch (err) {
       if (st.disposed) return;
       const code = err?.error || err?.data?.error || "";
@@ -221,32 +251,58 @@ async function load(st) {
     const data = await st.host.request("/birthdate");
     if (st.disposed) return;
     if (!data.enabled) {
-      collapse(st.target);
+      detach(st);
       return;
     }
+    attach(st);
     if (data.state === "set") renderSet(st, data);
     else renderForm(st, data);
   } catch {
-    if (!st.disposed) collapse(st.target);
+    if (!st.disposed) detach(st);
   }
+}
+
+function detach(st) {
+  st.button.remove();
+  st.root.remove();
+  st.group?.remove();
 }
 
 export function mountView(view, element, props) {
   const root = document.createElement("div");
-  root.className = "plugin-host";
-  root.style.cssText = "display:grid;width:100%;min-width:0";
-  element.replaceChildren(root);
-  const st = { root, target: element, host: props.host, l10n: pick(props), disposed: false };
+  root.className = "kp-details";
+  root.id = "kiro-birthday-details";
+  root.style.minWidth = "0";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "settings-row settings-row-birthday";
+  button.setAttribute("aria-controls", root.id);
+  button.innerHTML = `
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 21h18M4 21v-9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9M4 15q2 3 4 0t4 0t4 0t4 0M8 10V7m4 3V7m4 3V7M8 4V3m4 1V2m4 2V3"/>
+    </svg>
+    <span><strong></strong><small></small></span>
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>`;
+  const st = { root, button, target: element, host: props.host, l10n: pick(props), disposed: false };
+  button.onclick = () => toggle(st, root.hidden);
+  root.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      toggle(st, false);
+      button.focus();
+    }
+  };
   load(st);
   return st;
 }
 
 export function updateView(instance, props) {
-  if (instance && props) instance.l10n = pick(props);
+  if (!instance || !props) return;
+  instance.l10n = pick(props);
+  label(instance);
 }
 
 export function unmountView(instance) {
   if (!instance) return;
   instance.disposed = true;
-  instance.root.remove();
+  detach(instance);
 }
